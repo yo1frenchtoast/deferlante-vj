@@ -176,7 +176,7 @@ play with them. None of the three works squeezed above the others.
 the auto-pilot or from the gamepad moves on the phone too, and the other way round.
 
 The page **builds itself from a schema** that Godot sends on connect. It holds no list
-of settings of its own, thus a new setting in `_build_params()` appears on the phone
+of settings of its own, thus a new setting in `show_settings.gd` appears on the phone
 with no change to the HTML. It arrives in whichever language the launcher was set to.
 
 Two ports rather than one, deliberately: HTTP carries the page on 7331 and a WebSocket

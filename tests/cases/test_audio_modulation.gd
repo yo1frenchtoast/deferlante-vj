@@ -12,10 +12,7 @@ class Ear extends Node:
 
 class Circle extends Node:
 	var base_radius := 0.0
-	var width := 0.0
-
-	func set_line_width(v: float):
-		width = v
+	var line_width := 0.0
 
 
 class Sphere extends Node:
@@ -61,7 +58,7 @@ func test_each_effect_follows_its_own_band():
 	mod.react = 1.0
 	ear.bass = 1.0
 	mod.apply()
-	same(circle.width, 10.0 * (1.0 + 2.5), "the spotlight takes the bass")
+	same(circle.line_width, 10.0 * (1.0 + 2.5), "the spotlight takes the bass")
 	same(sphere.line_width, 10.0, "the sphere, on the treble, stays put")
 	ear.bass = 0.0
 	ear.treble = 1.0
@@ -84,7 +81,7 @@ func test_letting_go_restores_the_base():
 	mod.apply()
 	mod.react = 0.0
 	mod.apply()
-	same(circle.width, 10.0, "back to what the setting says")
+	same(circle.line_width, 10.0, "back to what the setting says")
 	same(warp.approach, 10.0, "for every target")
 
 

@@ -3,63 +3,81 @@
 ## Structure
 
 ```
-tests/
-  run.sh, run.tscn            Runs every case in cases/ against the real show, headless
-  cases/                      One file per part; `test_` methods, no addon
-tools/
-  build_chataigne_module.py   Regenerates the Chataigne module from the settings
-  listen-to-output.sh         Wraps the output's monitor as a source Godot will list
+AGENTS.md      Where to start, and what must stay true
 scenes/
   launcher.tscn  Start-up settings, then hands over to main.tscn
   main.tscn      The show: WorldEnvironment + controller + UI
-  laser.tscn     One stroke, instanced N times by the controller
-chataigne/
-  Deferlante/    Chataigne module, ready to install
-addons/
-  godot-spout/   The Spout GDExtension, DLLs included (Windows exports only)
-web/
-  index.html     Touch control surface, built from the schema Godot sends
-  docs.html      Swagger UI for the REST API, served at /docs
-shaders/
-  kaleidoscope.gdshader   Polar fold into symmetrical wedges
-scripts/
-  launcher.gd       The start-up screen, and the relaunch that changes renderer
-  launch_config.gd  The `Launch` autoload: user://launch.cfg, read by whoever needs it
-  gamepad.gd        Xbox pad: aims the spotlight, drives the rest through VJParam
-  lang.gd           On-screen translations, keyed by OSC address
-  kaleidoscope.gd   Drives the mirror's full-screen pass
-  palette.gd        Color state, shared by reference with the four effects
-  vj_controller.gd  Settings declaration, and the wiring of everything below
-  param_registry.gd Every setting, in order, found by slug
-  show_actions.gd   The one-shots, and the one door they go through
-  osc_router.gd     An OSC address in, a setting moved or an action fired
-  web_bridge.gd     What the phones are told, and what they may ask for
-  launch_surface.gd The start-up tab of the web page
-  laser_rig.gd      The strokes, and the settings they inherit
+  laser.tscn     One stroke, instanced N times by the rig
+scripts/show/          The show as a whole
+  vj_controller.gd     Builds the parts and introduces them to each other
+  show_settings.gd     The list of settings, and what each one drives
+  vj_param.gd          One setting: bounds, step, application, formatting
+  param_registry.gd    Every setting, in order, found by slug
+  show_actions.gd      The one-shots, and the one door they go through
+  presets.gd           Nine slots on disk, recalled as a crossfade
+  autopilot.gd         Moves settings on its own, at the pace you set
+  lang.gd              On-screen words, keyed by OSC address
+  show_dump.gd         Describes the show to a generator, then quits
+  spout_sender.gd      Sends the show out as a Spout source, where it can
+scripts/effects/       What is drawn. Knows nothing of settings
+  swarm.gd             Base of what is many small things: the three below
+  hyperspace.gd        A star field rushing past the eye, drawn as streaks
+  bezier.gd            Cubic curves whose control points bounce off the edges
+  letters.gd           Letters and digits turning as they drift
+  screen_pass.gd       Base of every full-screen shader: the five below
+  motion_blur.gd       The trail and the tunnel, from the frame before
+  kaleidoscope.gd      The mirror
+  wave.gd              The ripple
+  slice_glitch.gd      The tear
+  chromatic_aberration.gd  The colour fringes
+  glitch_circle.gd     The followspot circle (a head that searches) + glitches
+  sphere_circles.gd    Circles projected onto a virtual sphere
+  laser_rig.gd         The strokes as one instrument
+  laser_line.gd        A stroke that spins and bounces off the edges
+  halo.gd              The wide additive echoes that stand in for the glow
+  palette.gd           Color state, shared by reference with every effect
+scripts/control/       What moves a setting from outside the panel
+  osc_server.gd        OSC receiver (UDP), messages and bundles
+  osc_router.gd        An OSC address in, a setting moved or an action fired
+  web_server.gd        Serves the page and the WebSocket control channel
+  web_bridge.gd        What the phones are told, and what they may ask for
+  rest_api.gd          The /api endpoints and the OpenAPI document
+  midi_input.gd        The MIDI device: finding it, choosing its profile
+  midi_map.gd          What a controller's controls do — no hardware in it
+  midi_control.gd      One line of a profile, typed and checked
+  gamepad.gd           Xbox pad: aims the spotlight, drives the rest
+scripts/audio/         The sound
+  audio_reactor.gd     Captures the output, reads bass / mid / treble
   audio_modulation.gd  What each band of the sound does to which setting
-  midi_input.gd     The MIDI device: finding it, choosing its profile
-  midi_map.gd       What a controller's controls do — no hardware in it
-  midi_control.gd   One line of a profile, typed and checked
-  show_dump.gd      Describes the show to a generator, then quits
-  vj_param.gd       One setting: bounds, step, application, formatting
-  control_panel.gd  Panel: rows, keyboard, auto-hide, FPS readout
-  panel_layout.gd   Which section sits in which column, and which are put away
-  glitch_circle.gd  The followspot circle (a head that searches) + random glitches
-  laser_line.gd     A stroke that spins and bounces off the edges
-  halo.gd           The wide additive echoes that stand in for the glow
-  osc_server.gd     OSC receiver (UDP), messages and bundles
-  web_server.gd     Serves the page and the WebSocket control channel
-  rest_api.gd       The /api endpoints and the OpenAPI document
-  sphere_circles.gd Circles projected onto a virtual sphere
-  hyperspace.gd     A star field rushing past the eye, drawn as streaks
-  bezier.gd         Cubic curves whose control points bounce off the edges
-  letters.gd        Letters turning on the spot, in bundled fonts
-  presets.gd        Nine slots on disk, recalled as a crossfade
-  audio_reactor.gd  Captures the output, reads bass / mid / treble
-  audio_routing.gd  Points the machine's capture at the output being played
-  audio_probe.gd    Meters a source for the launcher, without the engine's help
-  autopilot.gd      Moves settings on its own, at the pace you set
-  spout_sender.gd   Sends the show out as a Spout source, where the platform allows it
+  audio_routing.gd     Points the machine's capture at the output being played
+  audio_probe.gd       Meters a source for the launcher, without the engine's help
+scripts/ui/            What the operator sees
+  control_panel.gd     Panel: rows, keyboard, auto-hide
+  panel_layout.gd      Which section sits in which column, and which are put away
+  panel_editor.gd      The edit mode (F6): keys and drags into moves of the layout
+  status_line.gd       Addresses, sound meter, what is plugged in
+  fps_readout.gd       The frame time (F3)
+  console_window.gd    The panel in a window of its own
+scripts/launch/        Before the show
+  launch_config.gd     The `Launch` autoload: user://launch.cfg
+  launcher.gd          The start-up screen, and the relaunch that changes renderer
+  launch_form.gd       Its rows: a name, a control, a note
+  audio_row.gd         Its row for the sound, with the live meter
+  launch_options.gd    The words of the choices, shared with the web page
+  launch_surface.gd    The start-up tab of the web page
+shaders/               One per full-screen pass
+web/
+  index.html           Touch control surface, built from the schema Godot sends
+  docs.html            Swagger UI for the REST API, served at /docs
+midi/                  One profile per controller
+chataigne/Deferlante/  Chataigne module, generated, ready to install
+addons/godot-spout/    The Spout GDExtension, DLLs included (Windows exports only)
+tests/                 See "Tests" in developing.md
+tools/
+  check.sh                    Everything to run before a commit
+  build_chataigne_module.py   Regenerates the Chataigne module from the settings
+  build_midi_map.py           Checks the MIDI profiles, prints their entry sheets
+  make_demo.sh                Films the pictures of the README
 ```
 
 The controller is the only script that knows that the others exist. `rest_api.gd`,
@@ -68,7 +86,7 @@ The controller is the only script that knows that the others exist. `rest_api.gd
 the controller about a show rather than about JSON.
 
 The show builds the UI at runtime from the list of settings. The scene holds nothing
-but an empty `VBoxContainer`, not 51 pairs of nodes to maintain by hand.
+but an empty `VBoxContainer`, not a pair of nodes per setting to maintain by hand.
 
 The panel also **lays itself out in four columns, or as many more as it takes to fit the screen**. It scales itself down to fit the width.
 It breaks only between sections, thus it never splits a section in two. It also
@@ -128,8 +146,8 @@ Two things do not survive the trip, and both are handled at the seam:
 order the settings are declared in.
 
 A setting that only writes a property is one line
-(`_prop("spot/pulse", 0, 300, 5, 50.0, circle, "fluctuation_range")`). Only the
-settings that need logic get their own function. `VJParam` is the single point that
+(`_prop("spot/pulse", 0, 300, 5, 25.0, circle, "fluctuation_range")`). Only the
+settings that need logic call one. `VJParam` is the single point that
 every change goes through, for the slider, the keyboard and OSC alike. That spares the
 rest of the code from knowledge of where a change came from.
 
@@ -259,7 +277,7 @@ the OSC prefix, the one-shot actions and the number of preset slots. It is Engli
 throughout, like the REST API and for the same reason: what reads it is a program, not
 a person who stands in a room.
 
-That is where the Chataigne module comes from. Thus one line in `_build_params()` gives
+That is where the Chataigne module comes from. Thus one line in `show_settings.gd` gives
 a new setting all of the following:
 
 - Its slider and its keyboard row on the panel.
@@ -321,7 +339,7 @@ and same show:
 A factor of two, for a project that draws nothing but lines. Forward+ is a clustered
 renderer built for 3D lighting. The show never asks for any of that, and Forward+
 charges for the pipeline regardless. The one thing that it did give — 2D glow — now
-comes from `scripts/halo.gd` instead, cheaper and on every platform.
+comes from `scripts/effects/halo.gd` instead, cheaper and on every platform.
 
 Everything else survives the switch unchanged. The screen texture of the kaleidoscope
 was the one thing worth a check, and it folds identically.

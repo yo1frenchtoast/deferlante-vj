@@ -271,9 +271,9 @@ The last three rows only matter with a pad connected. See
 | `WIDTH` | 0.5 – 12 | Streak thickness at the far plane. Near stars are drawn thicker. |
 | `SPREAD` | 0.1 – 2 | Width of the tube. Small comes straight at you, large throws the stars past the corners. |
 
-To add a setting, write one line in `_build_params()` of `vj_controller.gd`. The
+To add a setting, write one line in `scripts/show/show_settings.gd`. The
 section, the UI row, the slider, the number format, the keyboard handling and the OSC
-address all follow from it. Put its label in `scripts/lang.gd`.
+address all follow from it. Put its label in `scripts/show/lang.gd`.
 
 ### Two screens: the console window
 

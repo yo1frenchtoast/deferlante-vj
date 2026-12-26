@@ -38,7 +38,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "chataigne" / "Deferlante"
 # Inside `.godot/`, which is already ignored — and, unlike /tmp, a directory the
 # flatpak build of Godot can actually see.
-DUMP = ROOT / ".godot" / "params-dump.json"
+# One per process: the two generators may ask at the same time (`tools/check.sh`).
+DUMP = ROOT / ".godot" / f"params-dump-{os.getpid()}.json"
 
 # Which actions exist comes from Godot. What they are *called* on the console does
 # not: these names have been in people's Chataigne files for versions, and renaming
