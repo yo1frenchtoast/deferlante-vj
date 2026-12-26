@@ -34,7 +34,7 @@ static func be_int(value: int) -> PackedByteArray:
 
 
 func _collect(packet: PackedByteArray) -> Array:
-	var server: Node = load("res://scripts/osc_server.gd").new()
+	var server: Node = load("res://scripts/control/osc_server.gd").new()
 	var got := []
 	server.message_received.connect(func(a, args): got.append([a, args]))
 	server._read_packet(packet)

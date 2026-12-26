@@ -15,7 +15,7 @@
 # behaves differently (see docs/in-the-room.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-GODOT=${GODOT:-godot}
+. tools/godot.sh
 
 film() {  # film <scene name> -> frames in .godot/demo-frames
 	local length frames

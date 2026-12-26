@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ystbhyo8t5c7"]
 
-[ext_resource type="Script" uid="uid://cykbl4nabjnon" path="res://scripts/laser_line.gd" id="1_u8fr8"]
+[ext_resource type="Script" uid="uid://cykbl4nabjnon" path="res://scripts/effects/laser_line.gd" id="1_u8fr8"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_wjtrd"]
 blend_mode = 1

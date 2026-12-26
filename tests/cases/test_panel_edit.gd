@@ -20,23 +20,23 @@ func _begin():
 	panel = show.panel
 	panel.layout_path = PATH
 	panel.layout = PanelLayout.new()
-	panel.editing = false
+	panel.editor.active = false
 	panel.relayout()
 
 
 func _end():
 	panel.layout = PanelLayout.new()
-	panel.editing = false
+	panel.editor.active = false
 	panel.relayout()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 func _columns_of_headers() -> Array:
 	var out := []
-	for wrapper in panel._columns.get_children():
+	for wrapper in panel.columns.get_children():
 		var grid = wrapper.get_child(0)
 		var heads := []
-		for label in panel._section_labels:
+		for label in panel.section_labels:
 			if is_instance_valid(label) and label.get_parent() == grid:
 				heads.append(label.text.strip_edges().trim_prefix("▸ "))
 		out.append(heads)
@@ -45,12 +45,12 @@ func _columns_of_headers() -> Array:
 
 func test_f6_toggles_the_edit_mode_and_the_banner():
 	_begin()
-	check(not panel.editing, "not editing to begin with")
+	check(not panel.editor.active, "not editing to begin with")
 	check(panel.handle_key(_key(KEY_F6)), "F6 is the panel's")
-	check(panel.editing, "editing")
-	check(panel._edit_banner.visible, "the banner says so")
+	check(panel.editor.active, "editing")
+	check(panel.editor.banner.visible, "the banner says so")
 	panel.handle_key(_key(KEY_F6))
-	check(not panel.editing and not panel._edit_banner.visible, "and leaves it")
+	check(not panel.editor.active and not panel.editor.banner.visible, "and leaves it")
 	_end()
 
 
@@ -67,7 +67,7 @@ func test_moving_a_section_changes_the_panel_and_is_saved():
 	_begin()
 	var before := _columns_of_headers()
 	panel.handle_key(_key(KEY_F6))
-	var first: String = panel._edit_key
+	var first: String = panel.editor.section
 	panel.handle_key(_key(KEY_RIGHT))
 	var after := _columns_of_headers()
 	check(after != before, "the panel is not what it was")
@@ -83,7 +83,7 @@ func test_moving_a_section_changes_the_panel_and_is_saved():
 func test_a_hidden_section_is_dimmed_while_editing_and_gone_after():
 	_begin()
 	panel.handle_key(_key(KEY_F6))
-	var key: String = panel._edit_key
+	var key: String = panel.editor.section
 	var count_before: int = panel._reading_order.size()
 	panel.handle_key(_key(KEY_ENTER))
 	check(panel.layout.hidden.has(key), "put away")
@@ -93,7 +93,7 @@ func test_a_hidden_section_is_dimmed_while_editing_and_gone_after():
 	var flat := []
 	for column in _columns_of_headers():
 		flat.append_array(column)
-	check(not flat.has(panel._lang.text(key)), "gone from the panel once done")
+	check(not flat.has(panel.lang.text(key)), "gone from the panel once done")
 	check(panel._dimmed.is_empty(), "nothing dimmed any more")
 	# Hiding is display only: the settings still answer.
 	var slug: String = panel.params[0].slug
@@ -128,7 +128,7 @@ func test_backspace_brings_the_automatic_layout_back():
 
 func test_every_section_can_be_put_away_and_the_panel_still_answers():
 	_begin()
-	var sections: int = panel._group_by_section().size()
+	var sections: int = panel.group_by_section().size()
 	panel.handle_key(_key(KEY_F6))
 	for i in sections:
 		panel.handle_key(_key(KEY_ENTER))
@@ -140,7 +140,7 @@ func test_every_section_can_be_put_away_and_the_panel_still_answers():
 	for code in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		panel.handle_key(_key(code))
 	panel.handle_key(_key(KEY_F6))
-	check(panel.editing, "and the way back in is still there")
+	check(panel.editor.active, "and the way back in is still there")
 	panel.handle_key(_key(KEY_BACKSPACE))
 	panel.handle_key(_key(KEY_F6))
 	check(not panel._reading_order.is_empty(), "reset brings everything back")
@@ -149,7 +149,7 @@ func test_every_section_can_be_put_away_and_the_panel_still_answers():
 
 func _infos() -> Array:
 	var out := []
-	for g in panel._group_by_section():
+	for g in panel.group_by_section():
 		out.append({"key": g["key"], "rows": g["params"].size()})
 	return out
 
@@ -181,7 +181,7 @@ func _move(canvas_point: Vector2) -> InputEventMouseMotion:
 
 
 func _centre(key: String) -> Vector2:
-	return panel._rect_of(panel._header_of(key)).get_center()
+	return panel.rect_of(panel.header_of(key)).get_center()
 
 
 ## A container puts its children in place on the next frame, so a rectangle read
@@ -192,7 +192,7 @@ func _settle():
 
 
 func _plan() -> Array:
-	return panel._plan(panel._group_by_section(), true)
+	return panel.plan(panel.group_by_section(), true)
 
 
 ## Press on a section's name, carry it to `to`, let go.
@@ -209,9 +209,9 @@ func test_a_click_on_a_name_chooses_the_section_and_moves_nothing():
 	panel.handle_key(_key(KEY_F6))
 	await _settle()
 	var at := _centre("section.mirror")
-	check(panel._edit_mouse(_button(at, true)), "the press is the panel's")
+	check(panel.editor.handle_mouse(_button(at, true)), "the press is the panel's")
 	panel._input(_button(at, false))
-	same(panel._edit_key, "section.mirror", "chosen")
+	same(panel.editor.section, "section.mirror", "chosen")
 	check(not panel.layout.custom, "and nothing was moved, so the layout is still automatic")
 	_end()
 
@@ -239,7 +239,7 @@ func test_dropping_past_the_last_column_opens_a_new_one():
 	panel.handle_key(_key(KEY_F6))
 	await _settle()
 	var count := _plan().size()
-	var last: Rect2 = panel._rect_of(panel._columns.get_children()[-1])
+	var last: Rect2 = panel.rect_of(panel.columns.get_children()[-1])
 	_drag("section.mirror", Vector2(last.end.x + 80.0, last.get_center().y))
 	var after := _plan()
 	same(after.size(), count + 1, "one more column")
@@ -256,10 +256,10 @@ func test_the_right_button_cancels_a_drag():
 	var to := _centre("section.lasers")
 	panel._input(_button(from, true))
 	panel._input(_move(to))
-	check(panel._dragging, "a drag is under way")
-	check(panel._ghost.visible, "the name follows the pointer")
+	check(panel.editor.dragging, "a drag is under way")
+	check(panel.editor.ghost.visible, "the name follows the pointer")
 	panel._input(_button(to, true, MOUSE_BUTTON_RIGHT))
-	check(not panel._dragging and not panel._ghost.visible, "cancelled")
+	check(not panel.editor.dragging and not panel.editor.ghost.visible, "cancelled")
 	panel._input(_button(to, false))
 	same(_plan(), before, "nothing moved")
 	check(not panel.layout.custom, "and the layout is still automatic")
@@ -273,7 +273,7 @@ func test_a_small_wobble_is_still_a_click():
 	var from := _centre("section.mirror")
 	panel._input(_button(from, true))
 	panel._input(_move(from + Vector2(3.0, 2.0)))
-	check(not panel._dragging, "under the threshold")
+	check(not panel.editor.dragging, "under the threshold")
 	panel._input(_button(from + Vector2(3.0, 2.0), false))
 	check(not panel.layout.custom, "nothing moved")
 	_end()
@@ -287,11 +287,11 @@ func test_the_bar_only_shows_where_a_drop_would_change_something():
 	panel._input(_button(from, true))
 	panel._input(_move(from + Vector2(40.0, 0.0)))
 	panel._input(_move(from + Vector2(0.0, 2.0)))
-	check(not panel._marker.visible, "over its own place: no bar, because nothing would happen")
+	check(not panel.editor.marker.visible, "over its own place: no bar, because nothing would happen")
 	panel._input(_move(_centre("section.lasers") - Vector2(0.0, 6.0)))
-	check(panel._marker.visible, "over another column: a bar")
+	check(panel.editor.marker.visible, "over another column: a bar")
 	panel._input(_button(from, false))
-	check(not panel._marker.visible and not panel._ghost.visible, "both put away afterwards")
+	check(not panel.editor.marker.visible and not panel.editor.ghost.visible, "both put away afterwards")
 	_end()
 
 
@@ -300,9 +300,9 @@ func test_the_mouse_does_nothing_outside_the_edit_mode():
 	await _settle()
 	var at := _centre("section.mirror")
 	panel._input(_button(at, true))
-	check(panel._pressed_key == "", "not editing: the press is not taken")
+	check(panel.editor.pressed_key == "", "not editing: the press is not taken")
 	panel._input(_button(at, false))
-	check(not panel.editing and not panel.layout.custom, "nothing changed")
+	check(not panel.editor.active and not panel.layout.custom, "nothing changed")
 	_end()
 
 
@@ -310,7 +310,7 @@ func test_a_press_that_is_not_on_a_name_is_left_alone():
 	_begin()
 	panel.handle_key(_key(KEY_F6))
 	await _settle()
-	check(not panel._edit_mouse(_button(Vector2(1800.0, 5.0), true)), "empty space is not the panel's")
+	check(not panel.editor.handle_mouse(_button(Vector2(1800.0, 5.0), true)), "empty space is not the panel's")
 	_end()
 
 
@@ -330,7 +330,7 @@ func test_a_double_click_on_a_name_puts_the_section_away_and_brings_it_back():
 	panel._input(_double_click(at))
 	panel._input(_button(at, false))
 	check(panel.layout.hidden.has("section.mirror"), "put away")
-	check(panel._pressed_key == "" and not panel._dragging, "and no drag was started by the second press")
+	check(panel.editor.pressed_key == "" and not panel.editor.dragging, "and no drag was started by the second press")
 	check(FileAccess.file_exists(PATH), "saved")
 	await _settle()
 	var again := _centre("section.mirror")
@@ -351,9 +351,9 @@ func test_moving_after_a_double_click_does_not_drag():
 	panel._input(_button(at, false))
 	panel._input(_double_click(at))
 	panel._input(_move(at + Vector2(200.0, 0.0)))
-	check(not panel._dragging, "the hand is still moving, and nothing is being dragged")
+	check(not panel.editor.dragging, "the hand is still moving, and nothing is being dragged")
 	panel._input(_button(at + Vector2(200.0, 0.0), false))
-	check(not panel._swallow_release, "the release was taken")
+	check(not panel.editor.swallow_release, "the release was taken")
 	_end()
 
 
@@ -387,7 +387,7 @@ func test_the_right_button_still_cancels_a_drag_and_hides_nothing():
 	panel._input(_button(from, true))
 	panel._input(_move(_centre("section.lasers")))
 	panel._input(_button(_centre("section.lasers"), true, MOUSE_BUTTON_RIGHT))
-	check(not panel._dragging, "cancelled")
+	check(not panel.editor.dragging, "cancelled")
 	check(panel.layout.hidden.is_empty(), "and nothing was hidden by it")
 	_end()
 
@@ -396,7 +396,7 @@ func test_the_right_button_off_a_name_is_left_alone():
 	_begin()
 	panel.handle_key(_key(KEY_F6))
 	await _settle()
-	check(not panel._edit_mouse(_button(Vector2(1800.0, 5.0), true, MOUSE_BUTTON_RIGHT)), "empty space")
+	check(not panel.editor.handle_mouse(_button(Vector2(1800.0, 5.0), true, MOUSE_BUTTON_RIGHT)), "empty space")
 	check(panel.layout.hidden.is_empty(), "nothing hidden")
 	_end()
 
@@ -468,7 +468,7 @@ func test_the_panel_stays_scaled_down_after_the_container_sorts_again():
 	panel.vertical_margin = 1500.0
 	panel.relayout()
 	await _settle()
-	var columns: Control = panel._columns
+	var columns: Control = panel.columns
 	check(columns.scale.x < 0.95, "shrunk to fit")
 	var fitted := columns.scale.x
 	# A container resets the scale of its children each time it sorts them. Whatever
@@ -488,12 +488,12 @@ func test_a_panel_that_fits_is_not_touched():
 	panel.vertical_margin = 0.0
 	panel.relayout()
 	await _settle()
-	var needed: Vector2 = panel._columns.get_combined_minimum_size()
+	var needed: Vector2 = panel.columns.get_combined_minimum_size()
 	var room: Vector2 = panel.get_viewport().get_visible_rect().size
 	if needed.x <= room.x - 48.0 and needed.y <= room.y:
-		same(panel._columns.scale, Vector2.ONE, "it only ever shrinks: a fitting panel keeps its size")
+		same(panel.columns.scale, Vector2.ONE, "it only ever shrinks: a fitting panel keeps its size")
 	else:
-		check(panel._columns.scale.x <= 1.0, "it never grows")
+		check(panel.columns.scale.x <= 1.0, "it never grows")
 	panel.vertical_margin = 48.0
 	_end()
 
@@ -553,7 +553,7 @@ func test_a_hidden_section_in_the_edit_mode_takes_no_double_click():
 
 func _header_double_click(key: String):
 	var e := _slider_click(true)
-	panel._header_of(key).gui_input.emit(e)
+	panel.header_of(key).gui_input.emit(e)
 
 
 func test_a_double_click_on_a_section_name_resets_all_of_its_settings():
@@ -579,7 +579,7 @@ func test_a_single_click_on_a_section_name_does_nothing():
 	await _settle()
 	var p: VJParam = show.registry.find("lasers/width")
 	p.set_value(17.0)
-	panel._header_of("section.lasers").gui_input.emit(_slider_click(false))
+	panel.header_of("section.lasers").gui_input.emit(_slider_click(false))
 	same(p.value, 17.0, "one click is not a reset")
 	p.reset()
 	_end()
@@ -600,7 +600,7 @@ func test_resetting_the_colour_section_leaves_the_colour_mode_random():
 func test_the_section_names_refuse_the_mouse_while_a_surface_is_driving():
 	_begin()
 	await _settle()
-	var header: Label = panel._header_of("section.lasers")
+	var header: Label = panel.header_of("section.lasers")
 	same(header.mouse_filter, Control.MOUSE_FILTER_STOP, "a name takes the double click")
 	panel.set_external_control(true, 0.15)
 	same(header.mouse_filter, Control.MOUSE_FILTER_IGNORE, "and refuses it while a phone or a pad has the wheel")
@@ -608,9 +608,9 @@ func test_the_section_names_refuse_the_mouse_while_a_surface_is_driving():
 	p.set_value(17.0)
 	panel.relayout()
 	await _settle()
-	same(panel._header_of("section.lasers").mouse_filter, Control.MOUSE_FILTER_IGNORE, "a header built during the hand-over comes up refusing it")
+	same(panel.header_of("section.lasers").mouse_filter, Control.MOUSE_FILTER_IGNORE, "a header built during the hand-over comes up refusing it")
 	panel.set_external_control(false, 0.15)
-	same(panel._header_of("section.lasers").mouse_filter, Control.MOUSE_FILTER_STOP, "and takes it back after")
+	same(panel.header_of("section.lasers").mouse_filter, Control.MOUSE_FILTER_STOP, "and takes it back after")
 	p.reset()
 	_end()
 

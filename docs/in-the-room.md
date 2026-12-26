@@ -38,7 +38,7 @@ stroke. Thus it is 0 by default, and at 0 the show draws nothing at all for it r
 than draws it at zero intensity.
 
 `GLOW` is no longer the post-process glow. Each stroke draws **two extra copies of
-itself**, wider and much fainter, additively (`scripts/halo.gd`). In additive blending
+itself**, wider and much fainter, additively (`scripts/effects/halo.gd`). In additive blending
 they sum where they overlap, thus the core saturates towards white and the light steps
 down towards the edges. It is two steps, not a Gaussian curve. Against a beam in haze,
 nobody can tell.

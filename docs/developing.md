@@ -1,5 +1,8 @@
 # Developing
 
+New here? [AGENTS.md](../AGENTS.md) is the one-page version of this file: where things
+are, what must stay true, and how to check your work.
+
 How the pieces fit, how to add to them, and how to see what is going on. For the
 measurements and the decisions behind the code — why Compatibility, why no
 antialiasing, what the projector needs — see [the code](the-code.md).
@@ -7,8 +10,8 @@ antialiasing, what the projector needs — see [the code](the-code.md).
 ## The shape of it
 
 One idea holds the project together: **you declare a setting once, and every surface
-derives from that declaration.** One line in `_build_params()` of
-`scripts/vj_controller.gd` creates all of the following:
+derives from that declaration.** One line in
+`scripts/show/show_settings.gd` creates all of the following:
 
 - A row in the on-screen panel, with its keyboard navigation.
 - An OSC address, plus its normalized `0..1` twin.
@@ -33,7 +36,7 @@ show](the-code.md#describing-the-show-to-other-tools).
 ```
 
 `vj_controller.gd` is the only script that knows that the others exist. It declares
-the settings into a `ParamRegistry`, builds the small objects that do the work, and
+the settings through `ShowSettings`, builds the small objects that do the work, and
 hands each collaborator what it needs. `rest_api.gd`, `presets.gd`, `autopilot.gd`,
 `midi_input.gd` and `gamepad.gd` get the registry. None of them can reach back, which
 is what keeps the controller about a show rather than about JSON.
@@ -42,6 +45,7 @@ What the controller builds, and where each one lives:
 
 | Object | Does |
 | --- | --- |
+| `ShowSettings` | Declares every setting, and says what it drives. |
 | `ParamRegistry` | Holds the settings in declaration order. Finds one by slug. |
 | `ShowActions` | The one-shots, and the one door they go through: `fire(name)`. |
 | `OscRouter` | An OSC address in, a setting moved or an action fired. |
@@ -49,6 +53,7 @@ What the controller builds, and where each one lives:
 | `LaunchSurface` | The start-up tab of the web page: describes it, applies a change. |
 | `LaserRig` | The strokes, the settings they inherit, and the fan's angle. |
 | `AudioModulation` | What each band of the sound does to which setting. |
+| `StatusLine` | The line under the panel: addresses, meter, what is plugged in. |
 | `MidiMap` | What a controller's controls do. No hardware in it. |
 | `ShowDump` | Describes the show to a generator, then quits. |
 
@@ -58,9 +63,28 @@ stand-ins, and you cannot forget to give it something. A `Callable` made from a 
 of a `RefCounted` does **not** keep that object alive, so whoever binds one must also
 hold the object in a variable.
 
-The effects (`glitch_circle.gd`, `laser_line.gd`, `sphere_circles.gd`,
-`kaleidoscope.gd`, `halo.gd`) know nothing about settings at all. They expose
-properties and methods, and the controller points settings at them.
+### The effects
+
+The effects know nothing about settings at all. They expose properties, and
+`ShowSettings` points settings at them. When a property needs work done as it changes,
+it has a setter: there are no `set_…()` functions beside the properties.
+
+| Base | For | Gives you | You write |
+| --- | --- | --- | --- |
+| `Swarm` | Many small things drawn in one canvas item: stars, curves, characters | `count`, the colours and their drift, the palette, no work at 0 | `_resize()`, `_spawn()`, `_process()`, `_draw()` |
+| `ScreenPass` | A full-screen shader | `amount`, `draw_amount()` for the sound, switched off at 0 | `_send()`, and `_process()` if it moves |
+
+The spotlight, the sphere and the lasers are neither, because each one is made of
+`Line2D` nodes in its own way. What all of them share is a **contract**, because SPEED,
+CHAOS, GLOW and the R key reach every effect at once:
+
+- What draws strokes is in `VJController.instruments`. It has `speed_scale`, `chaos`,
+  `halo_amount` and `randomize_look()`.
+- What is a pass is in `VJController.passes`. It has `speed_scale` and `chaos`, from its
+  base.
+
+`tests/cases/test_effects.gd` holds each effect to it, and fails if a node of the scene is
+in neither list.
 
 ### VJParam is the one door
 
@@ -79,23 +103,24 @@ can never break a console that is already wired to an address**. The words are i
 
 Two edits, then regenerate.
 
-1. Write a line in `_build_params()`. If it only writes a property on a node, use
-   `_prop`. If it needs logic, use `_fn` and give it a function.
+1. Write a line in the function of its section, in `show_settings.gd`.
 
    ```gdscript
    _prop("sphere/wobble", 0, 100, 1, 10.0, sphere, "wobble_amount")
+   _choice("sphere/order", ["order.spiral", "order.grid"], 0, sphere, "order")
    _fn("global/tempo", 20, 240, 1, 120.0, _set_tempo)
    ```
 
-   Both are `(slug, min, max, step, default, …, signed = false)`. Pass `true` for
+   `_prop` writes a property and is the one to aim for. Its arguments are
+   `(slug, min, max, step, default, target, property, signed = false)`. Pass `true` for
    `signed` when the sign means a *direction* rather than a smaller number. The panel
-   then shows an arrow, which reads at a glance in the dark.
+   then shows an arrow, which reads at a glance in the dark. `_choice` is the same for a
+   list of names, which are `Lang` keys. `_fn` calls a function, for the few settings
+   that need logic.
 
-   `_prop` writes through `Object.set()`, which **fails silently on a property that
-   does not exist**. This was measured: no error, no warning, and `get()` comes back
-   null. A typo there gives you a slider that moves and drives nothing. It is the one
-   fault in this list that looks like a broken effect rather than a misspelled
-   setting.
+   `Object.set()` **fails silently on a property that does not exist**: the slider moves
+   and drives nothing. Thus `_prop` asserts that the property is there, and a typo stops
+   the show at start-up in the editor and in the tests.
 
 2. Write its words in `Lang.LABELS`, English first and French second:
 
@@ -114,22 +139,20 @@ Two edits, then regenerate.
 3. Run `python3 tools/build_chataigne_module.py`, and commit what it writes. CI fails
    if you forget.
 
-Both helpers return the `VJParam`, thus you can refine anything unusual on the spot:
+The helpers return the `VJParam`, thus you can refine anything unusual on the spot:
 
 ```gdscript
-var mode := _fn("color/mode", 0, 1, 1, 0.0, _set_color_mode)
-mode.choices = PackedStringArray(["mode.random", "mode.manual"])   # Lang keys
-mode.randomizable = false                                          # auto-pilot keeps off
 _fn("color/red", 0, 1, 0.02, 1.0, _set_channel.bind(0)).tint = Color(1, 0.45, 0.4)
 ```
 
-Use `randomizable = false` for anything that is a decision about the room or the
-track — glow, saturation, tempo — rather than a variation to play with.
+Add the slug to `NOT_RANDOMIZABLE`, at the top of the same file, for anything that is a
+decision about the room or the track — glow, saturation, tempo — rather than a variation
+to play with. The auto-pilot then keeps off it.
 
 ### Add a section
 
-Write `_section("section.sphere")` before the settings that belong to it, and put the
-key in `Lang.TEXTS`. Sections are panel groupings and Chataigne menus. The panel breaks
+Write a function in `show_settings.gd` that starts with `_section = "section.<name>"`,
+call it from `declare()`, and put the key in `Lang.TEXTS`. Sections are panel groupings and Chataigne menus. The panel breaks
 into columns between them and never splits one in two.
 
 ### Add a one-shot action
@@ -153,24 +176,34 @@ That table exists to *keep* names that people have already mapped, not to invent
 ### Add a start-up setting
 
 This one is expensive, and deliberately so. These are the few things that Godot fixes
-before a script runs, or binds before anything can listen. To add one, edit four
-places: `launch_config.gd` (the variable, plus `load_from_disk()` and `save()`),
-`lang.gd`, the row of the launcher in `launcher.gd`, and the controller. In
-`launch_surface.gd`, edit `describe()` and `apply()` so that the web tab offers the
-setting too.
+before a script runs, or binds before anything can listen. To add one:
+
+1. In `launch_config.gd`, the variable, and its line in `STORED`. Without the line it is
+   not saved.
+2. In `launcher.gd`, its row in `_build()`, and one line each in `_load_values()` and
+   `_collect()`.
+3. In `launch_surface.gd`, `describe()` and `apply()`, so that the web tab offers it too.
+   If it is a list, write its words once in `launch_options.gd`, for both screens.
+4. In `lang.gd`, its words. In `tests/cases/test_launcher.gd`, its name in `FIELDS`.
 
 If a setting *can* live among the ordinary ones, put it there. A setting that you
 cannot reach in the middle of a set is of no use.
 
 ### Add an effect
 
-Give it a scene and a script that exposes plain properties. Add it to `main.tscn`.
-Then point settings at it from `_build_params()`. It must not import anything about
-settings, OSC or the panel. If it needs the palette, take it by reference like the
-others (`use_palette`).
+1. Write its script in `scripts/effects/`, on `Swarm` or `ScreenPass` if it is one of
+   those (see [the effects](#the-effects)). `letters.gd` and `wave.gd` are the ones to
+   read first. It must not import anything about settings, OSC or the panel.
+2. Add its node to `ShowViewport` in `main.tscn`. A pass wants a `Rect` child with its
+   shader material, and a `layer` that says which picture it reads.
+3. In `vj_controller.gd`, add its `@onready` line, and put it in `instruments` or `passes`
+   in `_build_the_picture()`.
+4. Give it settings, off by default, in a new section or an existing one.
 
 To make it react to sound, add an entry to `AudioModulation._build()`: a slug, a band
-(`BASS` / `MID` / `TREBLE`), the amount that governs it, a weight, and a setter.
+(`BASS` / `MID` / `TREBLE`), the amount that governs it, a weight, and a setter. A new
+amount also wants its default in `AudioModulation.amounts`, and an `_amount()` line in
+`show_settings.gd`.
 
 ## Releases
 
@@ -238,11 +271,12 @@ If you change the recipe under the second clip in the README, change
 ## Tests
 
 ```
-tests/run.sh                        # all of them; needs `godot` on the PATH
+tools/check.sh                      # these, plus the two generators: before a commit
+tests/run.sh                        # all the cases
 tests/run.sh --only=test_osc        # one file
 ```
 
-With Flatpak: `GODOT="flatpak run --command=godot org.godotengine.Godot" tests/run.sh`.
+The scripts look for Godot in `$GODOT`, then on the PATH, then for the flatpak.
 
 The cases in `tests/cases/` run the real show headless. There is no test addon to
 install, and the CI runs the same script before the exports. A file is a class that
@@ -252,6 +286,8 @@ depend on the show by accident.
 
 What they hold in place:
 
+- The effects: the contract, off by default, and their settings reaching the shader.
+- The launcher: what it opens on is what it hands back, and the keys of `launch.cfg`.
 - The settings: unique slugs, a label in both languages, a section, and every string
   in the code that *looks like* a slug must be one. `param()` answers null for a typo,
   and the compiler cannot see that a string is an address.
@@ -260,9 +296,18 @@ What they hold in place:
 - The MIDI profiles, against the settings, and the checker's lists against the
   engine's.
 
-To check a refactor that must change nothing, photograph the show before and after
-and compare: `tests/run.sh --only=zz_snapshot --snap=/tmp/before.json`. The seed is
-fixed, so two photographs of the same code are identical.
+To check a refactor that must change nothing, photograph the show before and after, and
+compare. There are two photographs, and two of the same code are identical because the
+seed is fixed:
+
+```
+tests/run.sh --only=zz_snapshot --snap=$HOME/before.json   # what every surface answers
+tests/pixels.sh ~/before                                   # what is drawn, 30 frames
+```
+
+The first one runs headless and thus sees no picture. The second one drives every effect
+and every pass, and needs a display or `cage`. For the "before", use a `git worktree`
+under your home, where the flatpak can see it.
 
 ## Running it
 
@@ -355,8 +400,7 @@ gets to the app. Use SurfaceFlinger, second column, differences between rows. Se
 ## Before pushing
 
 ```
-godot --headless --path . --import                      # resolves .uid files
-python3 tools/build_chataigne_module.py --check          # module still current?
+tools/check.sh
 ```
 
 CI runs on every push. It exports Linux, Windows and Android, and it makes sure that

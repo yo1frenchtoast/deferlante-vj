@@ -46,9 +46,6 @@ class Spy extends Node:
 	func apply_glitch():
 		calls.append("glitch")
 
-	func set_line_width(_v: float):
-		pass
-
 	func roll_now(section: String = ""):
 		calls.append("roll:" + section)
 
